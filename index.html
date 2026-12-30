@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verse Memorizer</title>
+<style>
+  :root {
+    --parchment: #f4ead5;
+    --parchment-dark: #e8d9b8;
+    --card: #fbf6ea;
+    --ink: #3a2e22;
+    --ink-soft: #6b5a45;
+    --burgundy: #7a2e2e;
+    --burgundy-dark: #5c2121;
+    --gold: #b08a3e;
+    --gold-soft: #d9c28a;
+    --green: #4f7a4a;
+    --red: #a3403a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif;
+    margin: 0;
+    background: var(--parchment);
+    background-image: radial-gradient(circle at 20% 10%, #f9f1de 0%, transparent 55%), radial-gradient(circle at 85% 90%, #e6d6b0 0%, transparent 50%);
+    background-attachment: fixed;
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  header {
+    background: var(--burgundy);
+    color: #f8eed6;
+    padding: 22px 16px 18px;
+    text-align: center;
+    font-size: 1.6rem;
+    letter-spacing: 1px;
+    border-bottom: 4px solid var(--gold);
+    box-shadow: 0 2px 8px rgba(60,30,20,.35);
+  }
+  header small { display: block; font-size: .8rem; letter-spacing: 3px; color: var(--gold-soft); margin-top: 4px; text-transform: uppercase; font-style: italic; }
+  main { max-width: 640px; margin: 0 auto; padding: 18px 16px 40px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--gold-soft);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 18px;
+    box-shadow: 0 2px 10px rgba(90,60,30,.15), inset 0 0 0 3px rgba(217,194,138,.25);
+  }
+  .card > strong { display: block; font-size: 1.15rem; color: var(--burgundy); margin-bottom: 4px; letter-spacing: .5px; }
+  input, textarea, button { font-size: 1rem; width: 100%; padding: 13px; margin-top: 10px; border-radius: 10px; font-family: inherit; }
+  input, textarea { border: 1px solid var(--gold-soft); background: #fffdf6; color: var(--ink); }
+  input:focus, textarea:focus { outline: 2px solid var(--gold); border-color: var(--gold); }
+  textarea { min-height: 96px; line-height: 1.5; }
+  button {
+    background: var(--burgundy);
+    color: #f8eed6;
+    border: none;
+    cursor: pointer;
+    letter-spacing: .5px;
+    box-shadow: 0 2px 4px rgba(60,30,20,.25);
+  }
+  button:active { background: var(--burgundy-dark); transform: translateY(1px); }
+  button.secondary { background: var(--parchment-dark); color: var(--ink); border: 1px solid var(--gold-soft); box-shadow: none; }
+  button.active { background: var(--burgundy); color: #f8eed6; border: 1px solid var(--burgundy-dark); }
+  button.danger { background: transparent; color: var(--red); border: 1px solid var(--red); box-shadow: none; }
+  button.speak { background: var(--green); }
+  button.speak.listening { background: var(--red); }
+  .row { display: flex; gap: 8px; }
+  .row button { padding: 11px 4px; font-size: .95rem; }
+  .verse-item {
+    padding: 14px 6px;
+    border-bottom: 1px solid var(--gold-soft);
+    cursor: pointer;
+    font-size: 1.1rem;
+  }
+  .verse-item:last-child { border-bottom: none; }
+  .verse-item:active { background: var(--parchment-dark); }
+  .ref { font-weight: bold; font-size: 1.3rem; margin-bottom: 10px; color: var(--burgundy); text-align: center; }
+  .ref::after { content: ''; display: block; width: 60px; height: 2px; background: var(--gold); margin: 8px auto 0; }
+  .verse-text { font-size: 1.25rem; line-height: 1.9; }
+  #modeArea > .verse-text:first-child { font-style: italic; }
+  .blank {
+    width: 92px;
+    display: inline-block;
+    padding: 2px 6px;
+    margin: 0 2px;
+    text-align: center;
+    border: none;
+    border-bottom: 2px solid var(--gold);
+    border-radius: 0;
+    background: rgba(217,194,138,.3);
+    color: var(--ink);
+    font-size: 1.05rem;
+  }
+  .blank.right { background: #cfe3c8; border-bottom-color: var(--green); }
+  .blank.wrong { background: #f0cfc9; border-bottom-color: var(--red); }
+  .hidden { display: none; }
+  .result { margin-top: 14px; font-weight: bold; color: var(--burgundy); }
+  .diff-ok { color: var(--green); }
+  .diff-bad { color: var(--red); text-decoration: underline; }
+  .hint { font-size: .9rem; color: var(--ink-soft); margin-top: 8px; font-style: italic; }
+  .empty { color: var(--ink-soft); font-style: italic; }
+</style>
+</head>
+<body>
+<header>Verse Memorizer<small>Hide it in your heart</small></header>
+<main>
+
+  <div id="listView">
+    <div class="card">
+      <strong>Add a verse</strong>
+      <input id="newRef" placeholder="Reference, e.g. John 3:16">
+      <button class="secondary" onclick="openNIV()">Find NIV text on Bible Study Tools</button>
+      <div class="hint">Tap the button, copy the NIV verse from the site, come back here, and paste it below.</div>
+      <textarea id="newText" placeholder="Paste the verse text here"></textarea>
+      <button onclick="addVerse()">Add verse</button>
+    </div>
+    <div class="card">
+      <strong>Your verses</strong>
+      <div id="verseList"></div>
+      <button class="secondary" onclick="startDueReview()">Review what's due</button>
+    </div>
+  </div>
+
+  <div id="studyView" class="hidden">
+    <div class="card">
+      <div class="ref" id="studyRef"></div>
+      <div class="row">
+        <button id="m-study" class="secondary" onclick="setMode('study')">Read</button>
+        <button id="m-easy" class="secondary" onclick="setMode('easy')">Easy</button>
+        <button id="m-hard" class="secondary" onclick="setMode('hard')">Hard</button>
+        <button id="m-recall" class="secondary" onclick="setMode('recall')">Recall</button>
+      </div>
+      <div id="modeArea" style="margin-top:18px"></div>
+    </div>
+    <button class="secondary" onclick="showList()">Back to list</button>
+    <button class="danger" onclick="deleteCurrent()">Delete this verse</button>
+  </div>
+
+</main>
+
+<script>
+const KEY = 'verseMemorizer.v1';
+let verses = JSON.parse(localStorage.getItem(KEY) || '[]');
+let current = null;
+let dueQueue = [];
+let recognition = null;
+
+const DAY = 86400000;
+// Days until next review for each box level
+const INTERVALS = [0, 1, 3, 7, 14, 30];
+
+function save() { localStorage.setItem(KEY, JSON.stringify(verses)); }
+
+function openNIV() {
+  const ref = document.getElementById('newRef').value.trim();
+  if (!ref) { alert('Type a reference first, like John 3:16.'); return; }
+  // Opens the NIV search on Bible Study Tools in a new tab
+  window.open('https://www.biblestudytools.com/search/?q=' + encodeURIComponent(ref) + '&t=niv', '_blank');
+}
+
+function addVerse() {
+  const ref = document.getElementById('newRef').value.trim();
+  const text = document.getElementById('newText').value.trim();
+  if (!ref || !text) { alert('Please enter both a reference and the verse text.'); return; }
+  verses.push({ id: Date.now(), ref, text, box: 0, due: Date.now() });
+  save();
+  document.getElementById('newRef').value = '';
+  document.getElementById('newText').value = '';
+  renderList();
+}
+
+function renderList() {
+  const el = document.getElementById('verseList');
+  if (!verses.length) { el.innerHTML = '<p class="empty">No verses yet. Add one above.</p>'; return; }
+  el.innerHTML = '';
+  verses.forEach(v => {
+    const d = document.createElement('div');
+    d.className = 'verse-item';
+    d.textContent = v.ref;
+    d.onclick = () => openVerse(v.id);
+    el.appendChild(d);
+  });
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function showList() {
+  stopListening();
+  document.getElementById('studyView').classList.add('hidden');
+  document.getElementById('listView').classList.remove('hidden');
+  renderList();
+}
+
+function openVerse(id) {
+  current = verses.find(v => v.id === id);
+  document.getElementById('listView').classList.add('hidden');
+  document.getElementById('studyView').classList.remove('hidden');
+  document.getElementById('studyRef').textContent = current.ref;
+  setMode('study');
+}
+
+function startDueReview() {
+  dueQueue = verses.filter(v => v.due <= Date.now()).map(v => v.id);
+  if (!dueQueue.length) { alert('Nothing is due right now.'); return; }
+  openVerse(dueQueue.shift());
+  setMode('recall');
+}
+
+function deleteCurrent() {
+  if (!current || !confirm('Delete ' + current.ref + '?')) return;
+  verses = verses.filter(v => v.id !== current.id);
+  save();
+  showList();
+}
+
+function words(text) { return text.split(/\s+/).filter(Boolean); }
+function clean(w) { return w.toLowerCase().replace(/[^a-z0-9']/g, ''); }
+
+function setMode(mode) {
+  stopListening();
+  ['study', 'easy', 'hard', 'recall'].forEach(m => {
+    const b = document.getElementById('m-' + m);
+    b.className = (m === mode) ? 'active' : 'secondary';
+  });
+  const area = document.getElementById('modeArea');
+  if (mode === 'study') {
+    area.innerHTML = '<div class="verse-text">' + escapeHtml(current.text) + '</div>';
+  } else if (mode === 'easy') {
+    renderBlanks(area, 3);
+  } else if (mode === 'hard') {
+    renderBlanks(area, 2, true);
+  } else if (mode === 'recall') {
+    area.innerHTML =
+      '<div>Say or type the verse from memory:</div>' +
+      '<textarea id="recallInput" placeholder="Start typing, or tap Speak..."></textarea>' +
+      '<button id="speakBtn" class="speak" onclick="toggleSpeak()">Speak</button>' +
+      '<div id="speakNote" class="hint"></div>' +
+      '<button onclick="checkRecall()">Check</button>' +
+      '<div id="recallResult" class="result"></div>';
+  }
+}
+
+// ----- Blanks -----
+// Easy: hide about every third word. Hard: hide about every second word,
+// including shorter words, so most of the verse is up to you.
+let blankIndexes = [];
+function renderBlanks(area, step, hard) {
+  const ws = words(current.text);
+  blankIndexes = [];
+  ws.forEach((w, i) => {
+    const longEnough = hard ? clean(w).length > 0 : clean(w).length > 2;
+    if (i % step === (step - 1) && longEnough) blankIndexes.push(i);
+  });
+  if (!blankIndexes.length && ws.length) blankIndexes.push(0);
+  let html = '<div class="verse-text">';
+  ws.forEach((w, i) => {
+    if (blankIndexes.includes(i)) {
+      html += '<input class="blank" data-i="' + i + '" autocapitalize="off" autocomplete="off"> ';
+    } else {
+      html += escapeHtml(w) + ' ';
+    }
+  });
+  html += '</div><button onclick="checkBlanks()">Check</button><div id="blankResult" class="result"></div>';
+  area.innerHTML = html;
+}
+
+function checkBlanks() {
+  const ws = words(current.text);
+  let right = 0;
+  document.querySelectorAll('.blank').forEach(inp => {
+    const i = parseInt(inp.dataset.i, 10);
+    const ok = clean(inp.value) === clean(ws[i]);
+    inp.classList.toggle('right', ok);
+    inp.classList.toggle('wrong', !ok);
+    if (ok) right++;
+  });
+  document.getElementById('blankResult').textContent = right + ' of ' + blankIndexes.length + ' correct';
+}
+
+// ----- Voice -----
+function toggleSpeak() {
+  if (recognition) { stopListening(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const note = document.getElementById('speakNote');
+  if (!SR) {
+    note.textContent = 'Speech recognition is not available here. Tap the microphone key on your keyboard instead.';
+    return;
+  }
+  const box = document.getElementById('recallInput');
+  const base = box.value ? box.value.trim() + ' ' : '';
+  recognition = new SR();
+  recognition.lang = 'en-US';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.onresult = (e) => {
+    let said = '';
+    for (let i = 0; i < e.results.length; i++) said += e.results[i][0].transcript + ' ';
+    box.value = base + said.trim();
+  };
+  recognition.onerror = (e) => {
+    note.textContent = (e.error === 'not-allowed' || e.error === 'service-not-allowed')
+      ? 'Microphone is blocked here. Use the microphone key on your keyboard instead.'
+      : 'Speech error: ' + e.error;
+    stopListening();
+  };
+  recognition.onend = () => { stopListening(); };
+  try {
+    recognition.start();
+    const btn = document.getElementById('speakBtn');
+    btn.textContent = 'Stop listening';
+    btn.classList.add('listening');
+    note.textContent = 'Listening... say the verse, then tap Stop.';
+  } catch (err) {
+    note.textContent = 'Could not start the microphone.';
+    recognition = null;
+  }
+}
+
+function stopListening() {
+  if (recognition) {
+    try { recognition.stop(); } catch (e) {}
+    recognition = null;
+  }
+  const btn = document.getElementById('speakBtn');
+  if (btn) { btn.textContent = 'Speak'; btn.classList.remove('listening'); }
+}
+
+// ----- Recall check -----
+function checkRecall() {
+  stopListening();
+  const typed = words(document.getElementById('recallInput').value);
+  const real = words(current.text);
+  let html = '';
+  let hits = 0;
+  real.forEach((w, i) => {
+    const ok = typed[i] && clean(typed[i]) === clean(w);
+    if (ok) hits++;
+    html += '<span class="' + (ok ? 'diff-ok' : 'diff-bad') + '">' + escapeHtml(w) + '</span> ';
+  });
+  const pct = real.length ? Math.round(100 * hits / real.length) : 0;
+  document.getElementById('recallResult').innerHTML =
+    pct + '% correct<div class="verse-text" style="margin-top:8px">' + html + '</div>' +
+    '<div class="row"><button onclick="grade(true)">I got it</button><button class="danger" onclick="grade(false)">Missed it</button></div>';
+}
+
+function grade(gotIt) {
+  if (gotIt) { current.box = Math.min(current.box + 1, INTERVALS.length - 1); }
+  else { current.box = 0; }
+  current.due = Date.now() + INTERVALS[current.box] * DAY;
+  save();
+  if (dueQueue.length) { openVerse(dueQueue.shift()); setMode('recall'); }
+  else { showList(); }
+}
+
+renderList();
+</script>
+</body>
+</html>
